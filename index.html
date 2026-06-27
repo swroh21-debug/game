@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>가위바위보 게임 (효과음)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      /* 라스베가스 카지노 야경: 핑크/시안/골드 네온 글로우 + 어두운 밤하늘 */
+      background:
+        radial-gradient(circle at 15% 18%, rgba(255,0,128,0.30), transparent 42%),
+        radial-gradient(circle at 85% 12%, rgba(0,209,255,0.26), transparent 42%),
+        radial-gradient(circle at 50% 100%, rgba(255,196,0,0.26), transparent 50%),
+        linear-gradient(180deg, #2a0845 0%, #11052b 45%, #04010d 100%);
+      background-attachment: fixed;
+    }
+
+    /* 카지노 네온 빛망울(보케) — 천천히 반짝이는 조명 */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle, rgba(255,215,0,0.9) 1px, transparent 2px),
+        radial-gradient(circle, rgba(255,77,148,0.85) 1px, transparent 2px),
+        radial-gradient(circle, rgba(0,229,255,0.85) 1px, transparent 2px);
+      background-size: 150px 150px, 210px 210px, 180px 180px;
+      background-position: 0 0, 80px 100px, 130px 40px;
+      animation: twinkle 3.2s ease-in-out infinite alternate;
+    }
+    @keyframes twinkle {
+      from { opacity: 0.30; }
+      to   { opacity: 0.85; }
+    }
+
+    /* 떠다니는 카드 무늬(스페이드/하트/다이아/클럽) 장식 레이어 */
+    .casino-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .casino-bg span {
+      position: absolute;
+      bottom: -70px;
+      font-size: 44px;
+      opacity: 0;
+      animation: floatUp linear infinite;
+    }
+    @keyframes floatUp {
+      0%   { transform: translateY(0) rotate(0deg);    opacity: 0; }
+      12%  { opacity: 0.85; }
+      88%  { opacity: 0.85; }
+      100% { transform: translateY(-112vh) rotate(360deg); opacity: 0; }
+    }
+    .game {
+      background: #fff;
+      border-radius: 24px;
+      border: 2px solid rgba(255,215,0,0.65);
+      box-shadow: 0 0 50px rgba(255,215,0,0.30), 0 20px 60px rgba(0,0,0,0.55);
+      padding: 40px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      position: relative;
+      z-index: 1; /* 배경 장식 위로 */
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 8px;
+      font-size: 28px;
+      text-shadow: 0 0 12px rgba(255,77,148,0.35);
+    }
+    .subtitle { color: #888; margin-bottom: 20px; font-size: 14px; min-height: 20px; }
+
+    /* 게임 모드 전환 탭 */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    .tab {
+      padding: 11px 4px;
+      border: 2px solid #eee;
+      background: #fff;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #999;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .tab:hover { border-color: #667eea; }
+    .tab.active {
+      background: #667eea;
+      color: #fff;
+      border-color: #667eea;
+    }
+
+    /* 소리 ON/OFF 토글 버튼 (카드 우측 상단) */
+    .sound-toggle {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: #f5f5fa;
+      border: none;
+      border-radius: 50%;
+      width: 44px;
+      height: 44px;
+      font-size: 20px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+    }
+    .sound-toggle:hover { background: #e8e8f5; transform: scale(1.08); }
+    .sound-toggle.off { opacity: 0.5; }
+
+    /* 승부 판수 선택 영역 */
+    .match-setup {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      color: #666;
+    }
+    .match-setup label { font-weight: 600; }
+    .match-setup select {
+      padding: 8px 12px;
+      border: 2px solid #eee;
+      border-radius: 10px;
+      font-size: 14px;
+      color: #333;
+      background: #fff;
+      cursor: pointer;
+    }
+    .match-setup select:focus { outline: none; border-color: #667eea; }
+
+    .scoreboard {
+      display: flex;
+      justify-content: space-around;
+      background: #f5f5fa;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 28px;
+    }
+    .score-item { flex: 1; }
+    .score-label { font-size: 13px; color: #888; margin-bottom: 4px; }
+    .score-value { font-size: 28px; font-weight: 700; color: #667eea; }
+
+    .battle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      margin-bottom: 24px;
+      min-height: 90px;
+    }
+    .hand {
+      font-size: 56px;
+      width: 90px;
+      height: 90px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f5f5fa;
+      border-radius: 50%;
+    }
+    .vs { font-size: 20px; font-weight: 700; color: #aaa; }
+
+    .result {
+      font-size: 22px;
+      font-weight: 700;
+      min-height: 32px;
+      margin-bottom: 24px;
+    }
+    .result.win  { color: #22c55e; }
+    .result.lose { color: #ef4444; }
+    .result.draw { color: #f59e0b; }
+
+    .choices {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .choice-btn {
+      font-size: 40px;
+      width: 80px;
+      height: 80px;
+      border: 3px solid #eee;
+      border-radius: 18px;
+      background: #fff;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .choice-btn:hover {
+      transform: translateY(-6px) scale(1.05);
+      border-color: #667eea;
+    }
+    .choice-btn:active { transform: scale(0.95); }
+    .choice-btn:disabled { cursor: default; opacity: 0.6; }
+
+    /* ===== 슬롯머신 ===== */
+    .slot-credits {
+      display: flex;
+      justify-content: space-around;
+      background: #f5f5fa;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+    .reels {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding: 18px;
+      border-radius: 18px;
+      background: linear-gradient(160deg, #2a0845, #11052b);
+      border: 3px solid rgba(255,215,0,0.7);
+      box-shadow: inset 0 0 30px rgba(0,0,0,0.6), 0 0 24px rgba(255,215,0,0.25);
+    }
+    .reel {
+      width: 90px;
+      height: 100px;
+      font-size: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: inset 0 4px 10px rgba(0,0,0,0.15);
+      overflow: hidden;
+    }
+    .reel.spinning { filter: blur(1px); }
+
+    .slot-controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .spin-btn {
+      flex: 1;
+      max-width: 240px;
+      padding: 16px;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff4d94, #ff8a00);
+      box-shadow: 0 6px 18px rgba(255,77,148,0.45);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .spin-btn:hover { transform: translateY(-2px); }
+    .spin-btn:active { transform: scale(0.97); }
+    .spin-btn:disabled { opacity: 0.6; cursor: default; transform: none; }
+    .bet-btn {
+      width: 48px;
+      height: 48px;
+      font-size: 22px;
+      font-weight: 800;
+      color: #667eea;
+      background: #f5f5fa;
+      border: 2px solid #eee;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .bet-btn:hover { background: #e8e8f5; border-color: #667eea; }
+    .bet-btn:disabled { opacity: 0.5; cursor: default; }
+
+    /* ===== 룰렛 ===== */
+    .wheel-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .wheel-pointer { color: #ffd700; font-size: 22px; line-height: 1; margin-bottom: -4px; }
+    .wheel {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 44px;
+      font-weight: 800;
+      color: #fff;
+      background: #16a34a;             /* 기본(0) 초록 */
+      border: 5px solid rgba(255,215,0,0.8);
+      box-shadow: 0 0 26px rgba(255,215,0,0.35), inset 0 0 20px rgba(0,0,0,0.4);
+    }
+    .wheel.red   { background: #dc2626; }
+    .wheel.black { background: #1f2937; }
+    .wheel.green { background: #16a34a; }
+    .wheel.spinning { animation: wheelSpin 0.4s linear infinite; }
+    @keyframes wheelSpin { to { transform: rotate(360deg); } }
+
+    .bet-types {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .bet-type {
+      padding: 10px;
+      border: 2px solid #eee;
+      background: #fff;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .bet-type.red.active   { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .bet-type.black.active { background: #1f2937; color: #fff; border-color: #1f2937; }
+    .bet-type.active       { background: #667eea; color: #fff; border-color: #667eea; }
+    .bet-type:disabled { opacity: 0.5; cursor: default; }
+
+    .number-bet {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 18px;
+      font-size: 14px;
+      color: #666;
+    }
+    .number-bet label { font-weight: 600; }
+    .number-bet select {
+      padding: 8px 12px;
+      border: 2px solid #eee;
+      border-radius: 10px;
+      font-size: 14px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .number-bet select:focus { outline: none; border-color: #667eea; }
+
+    .reset-btn {
+      background: #667eea;
+      color: #fff;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 12px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .reset-btn:hover { background: #5568d3; }
+
+    /* 손을 낼 때 살짝 튀어오르는 팝 애니메이션 (즉시 반응용) */
+    @keyframes pop {
+      0%   { transform: scale(0.6); }
+      60%  { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+    .pop { animation: pop 0.18s ease-out; }
+
+    /* 우승자 발표 배너 */
+    .winner-banner {
+      display: none;               /* 평소에는 숨김 */
+      margin-bottom: 20px;
+      padding: 18px;
+      border-radius: 16px;
+      font-size: 20px;
+      font-weight: 800;
+      animation: bannerPop 0.35s ease-out;
+    }
+    .winner-banner.show { display: block; }   /* 우승 확정 시 표시 */
+    .winner-banner.win  { background: #dcfce7; color: #16a34a; }
+    .winner-banner.lose { background: #fee2e2; color: #dc2626; }
+    @keyframes bannerPop {
+      0%   { transform: scale(0.7); opacity: 0; }
+      60%  { transform: scale(1.06); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 라스베가스 카지노 배경: 떠다니는 카드 무늬 장식 -->
+  <div class="casino-bg" aria-hidden="true">
+    <span style="left:6%;  animation-duration:14s; animation-delay:0s;  color:#ffd700; text-shadow:0 0 16px #ffd700;">♠</span>
+    <span style="left:18%; animation-duration:18s; animation-delay:3s;  color:#ff4d94; text-shadow:0 0 16px #ff4d94;">♥</span>
+    <span style="left:30%; animation-duration:12s; animation-delay:6s;  color:#00e5ff; text-shadow:0 0 16px #00e5ff;">♦</span>
+    <span style="left:43%; animation-duration:16s; animation-delay:1s;  color:#fff;    text-shadow:0 0 16px #fff;">♣</span>
+    <span style="left:56%; animation-duration:20s; animation-delay:4s;  color:#ff4d94; text-shadow:0 0 16px #ff4d94;">♥</span>
+    <span style="left:68%; animation-duration:13s; animation-delay:7s;  color:#ffd700; text-shadow:0 0 16px #ffd700;">♠</span>
+    <span style="left:80%; animation-duration:17s; animation-delay:2s;  color:#00e5ff; text-shadow:0 0 16px #00e5ff;">♦</span>
+    <span style="left:92%; animation-duration:15s; animation-delay:5s;  color:#fff;    text-shadow:0 0 16px #fff;">♣</span>
+  </div>
+
+  <div class="game">
+    <!-- 소리 켜기/끄기 토글 -->
+    <button class="sound-toggle" id="soundToggle" title="소리 켜기/끄기">🔊</button>
+
+    <h1 id="title">✊ 가위바위보 ✌️</h1>
+    <p class="subtitle" id="subtitle">컴퓨터와 대결해 보세요!</p>
+
+    <!-- 게임 모드 선택 탭 -->
+    <div class="tabs">
+      <button class="tab active" data-mode="rps">✊ 가위바위보</button>
+      <button class="tab" data-mode="mukjjippa">👊 묵찌빠</button>
+      <button class="tab" data-mode="slot">🎰 슬롯머신</button>
+      <button class="tab" data-mode="roulette">🔴 룰렛</button>
+    </div>
+
+    <!-- 가위바위보 / 묵찌빠 패널 -->
+    <div id="rpsPanel">
+    <!-- 승부 판수(목표 승수) 선택 -->
+    <div class="match-setup">
+      <label for="targetSelect">승부 방식</label>
+      <select id="targetSelect">
+        <option value="3">3판 2선승 (먼저 2승)</option>
+        <option value="5" selected>5판 3선승 (먼저 3승)</option>
+        <option value="7">7판 4선승 (먼저 4승)</option>
+        <option value="0">무제한 (연습)</option>
+      </select>
+    </div>
+
+    <div class="scoreboard">
+      <div class="score-item">
+        <div class="score-label">나</div>
+        <div class="score-value" id="playerScore">0</div>
+      </div>
+      <div class="score-item">
+        <div class="score-label" id="midLabel">무승부</div>
+        <div class="score-value" id="drawScore">0</div>
+      </div>
+      <div class="score-item">
+        <div class="score-label">컴퓨터</div>
+        <div class="score-value" id="computerScore">0</div>
+      </div>
+    </div>
+
+    <!-- 우승자 발표 배너 (목표 승수 달성 시 표시) -->
+    <div class="winner-banner" id="winnerBanner"></div>
+
+    <div class="battle">
+      <div class="hand" id="playerHand">❔</div>
+      <div class="vs">VS</div>
+      <div class="hand" id="computerHand">❔</div>
+    </div>
+
+    <div class="result" id="result">손을 선택하세요!</div>
+
+    <div class="choices">
+      <button class="choice-btn" data-choice="rock">✊</button>
+      <button class="choice-btn" data-choice="scissors">✌️</button>
+      <button class="choice-btn" data-choice="paper">✋</button>
+    </div>
+    </div><!-- /rpsPanel -->
+
+    <!-- 슬롯머신 패널 -->
+    <div id="slotPanel" style="display:none;">
+      <div class="slot-credits">
+        <div class="score-item">
+          <div class="score-label">코인</div>
+          <div class="score-value" id="credits">100</div>
+        </div>
+        <div class="score-item">
+          <div class="score-label">베팅</div>
+          <div class="score-value" id="bet">10</div>
+        </div>
+        <div class="score-item">
+          <div class="score-label">획득</div>
+          <div class="score-value" id="lastWin">0</div>
+        </div>
+      </div>
+
+      <div class="reels">
+        <div class="reel" id="reel0">🍒</div>
+        <div class="reel" id="reel1">🍋</div>
+        <div class="reel" id="reel2">🔔</div>
+      </div>
+
+      <div class="result" id="slotResult">스핀을 눌러 시작하세요!</div>
+
+      <div class="slot-controls">
+        <button class="bet-btn" id="betDown" title="베팅 감소">－</button>
+        <button class="spin-btn" id="spinBtn">🎰 스핀</button>
+        <button class="bet-btn" id="betUp" title="베팅 증가">＋</button>
+      </div>
+    </div><!-- /slotPanel -->
+
+    <!-- 룰렛 패널 -->
+    <div id="roulettePanel" style="display:none;">
+      <div class="slot-credits">
+        <div class="score-item">
+          <div class="score-label">코인</div>
+          <div class="score-value" id="rCredits">100</div>
+        </div>
+        <div class="score-item">
+          <div class="score-label">베팅</div>
+          <div class="score-value" id="rBet">10</div>
+        </div>
+        <div class="score-item">
+          <div class="score-label">획득</div>
+          <div class="score-value" id="rLastWin">0</div>
+        </div>
+      </div>
+
+      <!-- 결과가 표시되는 룰렛 휠 -->
+      <div class="wheel-wrap">
+        <div class="wheel-pointer">▼</div>
+        <div class="wheel" id="wheel">0</div>
+      </div>
+
+      <div class="result" id="rouletteResult">베팅을 고르고 스핀하세요!</div>
+
+      <!-- 베팅 종류 선택 (1:1 배당) -->
+      <div class="bet-types">
+        <button class="bet-type red active" data-bettype="red">빨강 ×2</button>
+        <button class="bet-type black" data-bettype="black">검정 ×2</button>
+        <button class="bet-type" data-bettype="even">짝수 ×2</button>
+        <button class="bet-type" data-bettype="odd">홀수 ×2</button>
+      </div>
+
+      <!-- 단일 숫자 베팅 (35:1 배당) -->
+      <div class="number-bet">
+        <label for="numberSelect">숫자 베팅 (×36)</label>
+        <select id="numberSelect"></select>
+      </div>
+
+      <div class="slot-controls">
+        <button class="bet-btn" id="rBetDown" title="베팅 감소">－</button>
+        <button class="spin-btn" id="rSpinBtn">🔴 스핀</button>
+        <button class="bet-btn" id="rBetUp" title="베팅 증가">＋</button>
+      </div>
+    </div><!-- /roulettePanel -->
+
+    <button class="reset-btn" id="resetBtn">새 게임 시작</button>
+  </div>
+
+  <script>
+    /* ===== 게임 데이터 ===== */
+    // 선택지 정보: 이모지와 한글 이름
+    const CHOICES = {
+      rock:     { emoji: "✊", name: "바위" },
+      scissors: { emoji: "✌️", name: "가위" },
+      paper:    { emoji: "✋", name: "보" }
+    };
+
+    // ----- 게임 상태 -----
+    let mode = "rps";              // 현재 모드: "rps"(가위바위보) | "mukjjippa"(묵찌빠)
+    let scores = { player: 0, computer: 0, draw: 0 }; // 양 모드 공용 점수(승/무/패)
+    let attacker = null;           // 묵찌빠 공격권: null | "player" | "computer"
+    let target = 3;               // 목표 승수(0이면 무제한). 먼저 이 수만큼 이기면 우승
+    let gameOver = false;          // 우승자가 정해지면 true (버튼 잠금)
+
+    // ----- DOM 참조 -----
+    const titleEl = document.getElementById("title");
+    const subtitleEl = document.getElementById("subtitle");
+    const midLabelEl = document.getElementById("midLabel");
+    const playerScoreEl = document.getElementById("playerScore");
+    const computerScoreEl = document.getElementById("computerScore");
+    const drawScoreEl = document.getElementById("drawScore");
+    const playerHandEl = document.getElementById("playerHand");
+    const computerHandEl = document.getElementById("computerHand");
+    const resultEl = document.getElementById("result");
+    const choiceBtns = document.querySelectorAll(".choice-btn");
+    const tabEls = document.querySelectorAll(".tab");
+    const targetSelectEl = document.getElementById("targetSelect");
+    const winnerBannerEl = document.getElementById("winnerBanner");
+    const rpsPanelEl = document.getElementById("rpsPanel");
+    const slotPanelEl = document.getElementById("slotPanel");
+    const resetBtnEl = document.getElementById("resetBtn");
+
+    // ----- 슬롯머신 상태 -----
+    const SLOT_SYMBOLS = ["🍒", "🍋", "🔔", "⭐", "💎", "7️⃣"];
+    const SLOT_PAYOUT = { "🍒": 4, "🍋": 5, "🔔": 8, "⭐": 12, "💎": 25, "7️⃣": 50 }; // 3개 일치 시 배수
+    let credits = 100;     // 보유 코인
+    let bet = 10;          // 베팅 금액
+    let lastWin = 0;       // 직전 획득
+    let spinning = false;  // 릴 회전 중 여부
+    const creditsEl = document.getElementById("credits");
+    const betEl = document.getElementById("bet");
+    const lastWinEl = document.getElementById("lastWin");
+    const slotResultEl = document.getElementById("slotResult");
+    const reelEls = [
+      document.getElementById("reel0"),
+      document.getElementById("reel1"),
+      document.getElementById("reel2")
+    ];
+    const spinBtnEl = document.getElementById("spinBtn");
+    const betUpEl = document.getElementById("betUp");
+    const betDownEl = document.getElementById("betDown");
+
+    // ----- 룰렛 상태 -----
+    // 유럽식 룰렛: 0은 초록, 빨강 숫자 집합은 아래 RED_SET, 나머지는 검정
+    const RED_SET = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+    let rCredits = 100;       // 보유 코인
+    let rBet = 10;            // 베팅 금액
+    let rLastWin = 0;         // 직전 획득
+    let rBetType = "red";    // 선택한 베팅: red|black|even|odd|number
+    let rNumber = 0;          // 숫자 베팅 시 선택한 숫자
+    let rSpinning = false;    // 회전 중 여부
+    const rCreditsEl = document.getElementById("rCredits");
+    const rBetEl = document.getElementById("rBet");
+    const rLastWinEl = document.getElementById("rLastWin");
+    const wheelEl = document.getElementById("wheel");
+    const rouletteResultEl = document.getElementById("rouletteResult");
+    const betTypeEls = document.querySelectorAll(".bet-type");
+    const numberSelectEl = document.getElementById("numberSelect");
+    const rSpinBtnEl = document.getElementById("rSpinBtn");
+    const rBetUpEl = document.getElementById("rBetUp");
+    const rBetDownEl = document.getElementById("rBetDown");
+    const roulettePanelEl = document.getElementById("roulettePanel");
+
+    // 숫자 선택 드롭다운(0~36) 채우기
+    for (let n = 0; n <= 36; n++) {
+      const opt = document.createElement("option");
+      opt.value = n;
+      opt.textContent = n;
+      numberSelectEl.appendChild(opt);
+    }
+
+    /* ===== 효과음 모듈 (Web Audio API) =====
+       외부 음원 파일 없이 브라우저에서 소리를 직접 합성한다. */
+    let audioCtx = null;     // AudioContext는 첫 클릭 때 생성
+    let soundOn = true;      // 소리 켜짐 여부
+
+    // AudioContext 준비 (브라우저 자동재생 정책 대응)
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      // 일시정지 상태면 재개 (사용자 상호작용 안에서 호출되어야 함)
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    // 단음 재생: 주파수(freq), 길이(dur, 초), 파형(type), 시작 지연(delay, 초)
+    function playTone(freq, dur, type = "sine", delay = 0) {
+      if (!soundOn || !audioCtx) return;
+      const t0 = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      // 짧은 페이드 인/아웃으로 '뚝' 끊기는 잡음 제거
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.2, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur);
+    }
+
+    // 한국어 음성으로 말하기 (브라우저 내장 SpeechSynthesis 사용)
+    function speak(text) {
+      if (!soundOn || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel(); // 이전 음성이 남아 있으면 중단
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ko-KR";  // 한국어
+      u.rate = 1.05;     // 말하는 속도
+      u.pitch = 1.0;     // 음높이
+      window.speechSynthesis.speak(u);
+    }
+
+    // 상황별 효과음/음성 모음
+    const sfx = {
+      click() { playTone(440, 0.08, "square"); },  // 버튼 클릭은 짧은 효과음
+      win()   { speak("이겼습니다!"); },            // 음성: 이겼습니다
+      lose()  { speak("졌어요."); },                // 음성: 졌어요
+      draw()  { speak("비겼습니다."); },            // 음성: 비겼습니다
+
+      // 우승 팡파르: 상승하는 음계 + 마무리 화음 (빵빠레)
+      fanfare() {
+        if (!soundOn || !audioCtx) return;
+        // 도-미-솔-높은도 로 빠르게 상승 (트럼펫 느낌의 톱니파)
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((f, i) => playTone(f, 0.18, "sawtooth", i * 0.12));
+        // 마지막에 화음을 길게 울려 팡파르 마무리
+        const end = notes.length * 0.12;
+        playTone(1046.50, 0.5, "sawtooth", end);       // 높은 도
+        playTone(659.25, 0.5, "sawtooth", end);        // 미
+        playTone(783.99, 0.5, "sawtooth", end);        // 솔
+      },
+
+      // 패배 음: 가라앉는 하강 음 (트럼본 "와아앙" 느낌)
+      losers() {
+        if (!soundOn || !audioCtx) return;
+        const notes = [392.00, 349.23, 311.13, 261.63]; // 솔-파-미♭-도 하강
+        notes.forEach((f, i) => playTone(f, 0.28, "sawtooth", i * 0.18));
+      },
+
+      // 슬롯 릴이 도는 동안의 짧은 틱
+      reelTick() { playTone(660, 0.025, "square"); },
+      // 릴이 멈출 때 '척' 하는 소리
+      reelStop() { playTone(300, 0.09, "triangle"); },
+      // 작은 당첨음 (코인 떨어지는 느낌의 빠른 상승)
+      coin() {
+        if (!soundOn || !audioCtx) return;
+        [880, 1175, 1568].forEach((f, i) => playTone(f, 0.1, "square", i * 0.07));
+      }
+    };
+
+    /* ===== 게임 로직 ===== */
+    // 승패 판정: 'win'(나의 승), 'lose'(나의 패), 'draw'
+    function judge(player, computer) {
+      if (player === computer) return "draw";
+      const winMap = { rock: "scissors", scissors: "paper", paper: "rock" };
+      return winMap[player] === computer ? "win" : "lose";
+    }
+
+    // 컴퓨터 손 무작위 선택
+    function randomChoice() {
+      const keys = Object.keys(CHOICES);
+      return keys[Math.floor(Math.random() * keys.length)];
+    }
+
+    // 양손을 화면에 표시하고 팝 애니메이션 적용 (즉시 반응)
+    function showHands(playerChoice, computerChoice) {
+      playerHandEl.textContent = CHOICES[playerChoice].emoji;
+      computerHandEl.textContent = CHOICES[computerChoice].emoji;
+      playerHandEl.classList.remove("pop");
+      computerHandEl.classList.remove("pop");
+      void playerHandEl.offsetWidth; // 리플로우로 애니메이션 재시작
+      playerHandEl.classList.add("pop");
+      computerHandEl.classList.add("pop");
+    }
+
+    // 결과 텍스트/색상 설정
+    function setResult(text, cls) {
+      resultEl.textContent = text;
+      resultEl.className = "result" + (cls ? " " + cls : "");
+    }
+
+    // ----- 가위바위보 한 판 -----
+    function playRPS(playerChoice) {
+      const computerChoice = randomChoice();
+      showHands(playerChoice, computerChoice);
+
+      const outcome = judge(playerChoice, computerChoice);
+      if (outcome === "win") {
+        scores.player++;
+        setResult("🎉 이겼습니다!", "win");
+        sfx.win();
+      } else if (outcome === "lose") {
+        scores.computer++;
+        setResult("😢 졌습니다!", "lose");
+        sfx.lose();
+      } else {
+        scores.draw++;
+        setResult("🤝 비겼습니다!", "draw");
+        sfx.draw();
+      }
+      updateScores();
+      checkMatchEnd();
+    }
+
+    // ----- 묵찌빠 한 판 (간단 규칙) -----
+    // 같은 손을 내면 '공격권 보유자'가 승리(1점), 다르면 이긴 쪽이 공격권을 가져가며 계속
+    function playMukjjippa(playerChoice) {
+      const computerChoice = randomChoice();
+      showHands(playerChoice, computerChoice);
+
+      const outcome = judge(playerChoice, computerChoice);
+
+      if (attacker === null) {
+        // 아직 공격권이 없는 단계: 비기면 계속, 다르면 이긴 쪽이 공격권 획득
+        if (outcome === "draw") {
+          setResult("✊ 묵찌빠! 비김 — 다시! (공격권 미정)", "draw");
+          sfx.draw();
+        } else {
+          attacker = outcome === "win" ? "player" : "computer";
+          setResult(attacker === "player" ? "⚔️ 내가 공격권 획득!" : "⚔️ 컴퓨터가 공격권 획득!",
+                    attacker === "player" ? "win" : "lose");
+          sfx.click();
+        }
+      } else {
+        // 공격권이 있는 단계
+        if (outcome === "draw") {
+          // 같은 손 → 공격권 보유자 승리, 한 판 종료
+          if (attacker === "player") { scores.player++; setResult("🎉 묵! 찌! 빠! 내가 이겼습니다!", "win"); sfx.win(); }
+          else                       { scores.computer++; setResult("😢 묵! 찌! 빠! 컴퓨터가 이겼습니다!", "lose"); sfx.lose(); }
+          attacker = null; // 다음 판을 위해 초기화
+        } else {
+          // 다른 손 → 이긴 쪽이 새 공격권
+          attacker = outcome === "win" ? "player" : "computer";
+          setResult(attacker === "player" ? "⚔️ 공격권 가져옴! 계속!" : "⚔️ 컴퓨터가 공격권 가져감! 계속!",
+                    attacker === "player" ? "win" : "lose");
+          sfx.click();
+        }
+      }
+      updateScores();
+      checkMatchEnd();
+    }
+
+    // 한 판 진행 (모드에 따라 분기) — 누르면 바로 반응
+    function play(playerChoice) {
+      if (gameOver) return; // 우승자가 정해지면 무시
+      ensureAudio();
+      if (mode === "rps") playRPS(playerChoice);
+      else playMukjjippa(playerChoice);
+    }
+
+    // 목표 승수 도달 여부 확인 → 게임 중지 및 우승자 발표
+    function checkMatchEnd() {
+      if (target === 0) return; // 무제한 모드는 종료 없음
+      if (scores.player < target && scores.computer < target) return; // 아직 미달성
+
+      // 여기 도달하면 누군가 목표 승수를 채운 것 → 게임 종료
+      gameOver = true;
+      lockChoices(true); // 모든 손 버튼 잠금(게임 중지)
+      window.speechSynthesis && window.speechSynthesis.cancel();
+
+      const playerWon = scores.player >= target;
+      const winnerName = playerWon ? "나(플레이어)" : "컴퓨터";
+      const scoreText = `${scores.player} : ${scores.computer}`;
+
+      // 결과 줄: 게임이 끝났음을 안내
+      setResult(`게임 종료! '새 게임 시작'을 눌러 다시 플레이`, playerWon ? "win" : "lose");
+
+      // 우승자 발표 배너 표시
+      winnerBannerEl.textContent = playerWon
+        ? `🏆 우승자: ${winnerName}! (${scoreText})`
+        : `🏆 우승자: ${winnerName} (${scoreText})`;
+      winnerBannerEl.className = "winner-banner show " + (playerWon ? "win" : "lose");
+
+      // 우승 효과음(빵빠레) 재생 후 음성으로 우승자 발표
+      if (playerWon) sfx.fanfare();
+      else sfx.losers();
+      // 팡파르가 먼저 울린 뒤 음성이 들리도록 약간 지연
+      setTimeout(() => {
+        speak(playerWon ? "축하합니다! 플레이어가 우승했습니다!" : "컴퓨터가 우승했습니다.");
+      }, playerWon ? 900 : 800);
+    }
+
+    // 우승자 배너 숨기기
+    function hideWinnerBanner() {
+      winnerBannerEl.className = "winner-banner";
+      winnerBannerEl.textContent = "";
+    }
+
+    // 점수판 갱신 (묵찌빠는 가운데 칸에 공격권 표시)
+    function updateScores() {
+      playerScoreEl.textContent = scores.player;
+      computerScoreEl.textContent = scores.computer;
+      if (mode === "rps") {
+        drawScoreEl.textContent = scores.draw;
+      } else {
+        drawScoreEl.textContent = attacker === "player" ? "나" : attacker === "computer" ? "컴" : "-";
+      }
+    }
+
+    // 가위/바위/보 버튼 잠금
+    function lockChoices(locked) {
+      choiceBtns.forEach(btn => { btn.disabled = locked; });
+    }
+
+    // 새 게임 시작 (점수/상태 초기화)
+    function startNewGame() {
+      scores = { player: 0, computer: 0, draw: 0 };
+      attacker = null;
+      gameOver = false;
+      lockChoices(false);
+      hideWinnerBanner();
+      playerHandEl.textContent = "❔";
+      computerHandEl.textContent = "❔";
+      updateScores();
+      if (mode === "rps") {
+        setResult(targetText() + " 손을 선택하세요!", "");
+      } else {
+        setResult(targetText() + " 묵찌빠! 손을 내 공격권을 잡으세요", "");
+      }
+    }
+
+    // 현재 목표 승수를 설명하는 문구
+    function targetText() {
+      return target === 0 ? "[무제한]" : `[먼저 ${target}승]`;
+    }
+
+    /* ===== 슬롯머신 로직 ===== */
+    function pickSymbol() {
+      return SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)];
+    }
+
+    // 슬롯 점수판 갱신
+    function updateSlot() {
+      creditsEl.textContent = credits;
+      betEl.textContent = bet;
+      lastWinEl.textContent = lastWin;
+    }
+
+    // 슬롯 결과 표시
+    function setSlotResult(text, cls) {
+      slotResultEl.textContent = text;
+      slotResultEl.className = "result" + (cls ? " " + cls : "");
+    }
+
+    // 스핀 실행
+    function spin() {
+      if (spinning) return;
+      ensureAudio();
+      if (credits < bet) {
+        setSlotResult("코인이 부족합니다! '코인 충전'을 누르세요", "lose");
+        return;
+      }
+
+      // 베팅 차감 및 시작
+      spinning = true;
+      spinBtnEl.disabled = true;
+      betUpEl.disabled = true;
+      betDownEl.disabled = true;
+      credits -= bet;
+      lastWin = 0;
+      updateSlot();
+      setSlotResult("🎰 스핀 중...", "");
+
+      const final = [pickSymbol(), pickSymbol(), pickSymbol()]; // 최종 결과 미리 결정
+      const stopped = [false, false, false];
+      reelEls.forEach(el => el.classList.add("spinning"));
+
+      // 릴이 도는 동안 빠르게 심볼 교체
+      const iv = setInterval(() => {
+        reelEls.forEach((el, i) => { if (!stopped[i]) el.textContent = pickSymbol(); });
+        sfx.reelTick();
+      }, 80);
+
+      // 릴을 순차적으로 정지
+      [700, 1100, 1500].forEach((t, i) => {
+        setTimeout(() => {
+          stopped[i] = true;
+          reelEls[i].textContent = final[i];
+          reelEls[i].classList.remove("spinning");
+          reelEls[i].classList.remove("pop");
+          void reelEls[i].offsetWidth;
+          reelEls[i].classList.add("pop");
+          sfx.reelStop();
+          if (i === 2) {
+            clearInterval(iv);
+            evaluateSpin(final);
+          }
+        }, t);
+      });
+    }
+
+    // 스핀 결과 판정 및 지급
+    function evaluateSpin(r) {
+      let win = 0, msg, cls;
+      if (r[0] === r[1] && r[1] === r[2]) {
+        // 세 개 일치 → 잭팟 (심볼별 배수)
+        win = bet * SLOT_PAYOUT[r[0]];
+        msg = `🎉 잭팟! ${r[0]} ${r[0]} ${r[0]}  +${win} 코인!`;
+        cls = "win";
+      } else if (r[0] === r[1] || r[1] === r[2] || r[0] === r[2]) {
+        // 두 개 일치 → 베팅의 2배
+        win = bet * 2;
+        msg = `✨ 두 개 일치!  +${win} 코인`;
+        cls = "win";
+      } else {
+        win = 0;
+        msg = "😢 꽝! 다시 도전하세요";
+        cls = "lose";
+      }
+
+      credits += win;
+      lastWin = win;
+      updateSlot();
+      setSlotResult(msg, cls);
+
+      // 효과음: 큰 당첨은 팡파르, 작은 당첨은 코인음, 꽝은 패배음
+      if (win >= bet * 8) sfx.fanfare();
+      else if (win > 0) sfx.coin();
+      else sfx.reelStop();
+
+      // 상태 복구
+      spinning = false;
+      spinBtnEl.disabled = false;
+      betUpEl.disabled = false;
+      betDownEl.disabled = false;
+    }
+
+    // 베팅 금액 조절 (10 단위, 10~100)
+    function changeBet(delta) {
+      if (spinning) return;
+      bet = Math.min(100, Math.max(10, bet + delta));
+      updateSlot();
+    }
+
+    // 슬롯 새 판(코인 충전)
+    function resetSlot() {
+      credits = 100;
+      bet = 10;
+      lastWin = 0;
+      spinning = false;
+      spinBtnEl.disabled = false;
+      betUpEl.disabled = false;
+      betDownEl.disabled = false;
+      reelEls.forEach((el, i) => { el.textContent = SLOT_SYMBOLS[i]; el.classList.remove("spinning"); });
+      updateSlot();
+      setSlotResult("스핀을 눌러 시작하세요!", "");
+    }
+
+    /* ===== 룰렛 로직 ===== */
+    // 숫자의 색 반환: "green" | "red" | "black"
+    function numberColor(n) {
+      if (n === 0) return "green";
+      return RED_SET.has(n) ? "red" : "black";
+    }
+
+    // 룰렛 점수판 갱신
+    function updateRoulette() {
+      rCreditsEl.textContent = rCredits;
+      rBetEl.textContent = rBet;
+      rLastWinEl.textContent = rLastWin;
+    }
+
+    function setRouletteResult(text, cls) {
+      rouletteResultEl.textContent = text;
+      rouletteResultEl.className = "result" + (cls ? " " + cls : "");
+    }
+
+    // 베팅 종류 선택 UI 갱신
+    function selectBetType(type) {
+      if (rSpinning) return;
+      rBetType = type;
+      betTypeEls.forEach(b => b.classList.toggle("active", b.dataset.bettype === type));
+    }
+
+    // 룰렛 스핀
+    function spinRoulette() {
+      if (rSpinning) return;
+      ensureAudio();
+      if (rCredits < rBet) {
+        setRouletteResult("코인이 부족합니다! '코인 충전'을 누르세요", "lose");
+        return;
+      }
+
+      rSpinning = true;
+      rSpinBtnEl.disabled = true;
+      rBetUpEl.disabled = true;
+      rBetDownEl.disabled = true;
+      betTypeEls.forEach(b => b.disabled = true);
+      numberSelectEl.disabled = true;
+      rCredits -= rBet;
+      rLastWin = 0;
+      updateRoulette();
+      setRouletteResult("🔴 공이 돌고 있습니다...", "");
+
+      const result = Math.floor(Math.random() * 37); // 0~36
+      wheelEl.classList.add("spinning");
+
+      // 휠 위에 숫자가 빠르게 바뀌는 연출
+      const iv = setInterval(() => {
+        const n = Math.floor(Math.random() * 37);
+        wheelEl.textContent = n;
+        wheelEl.className = "wheel spinning " + numberColor(n);
+        sfx.reelTick();
+      }, 70);
+
+      // 약 2초 뒤 정지
+      setTimeout(() => {
+        clearInterval(iv);
+        wheelEl.classList.remove("spinning");
+        wheelEl.textContent = result;
+        wheelEl.className = "wheel " + numberColor(result);
+        wheelEl.classList.remove("pop"); void wheelEl.offsetWidth; wheelEl.classList.add("pop");
+        sfx.reelStop();
+        evaluateRoulette(result);
+      }, 2000);
+    }
+
+    // 룰렛 결과 판정 및 지급
+    function evaluateRoulette(result) {
+      const color = numberColor(result);
+      let win = 0, hit = false;
+
+      if (rBetType === "red")        { hit = color === "red";  win = hit ? rBet * 2 : 0; }
+      else if (rBetType === "black") { hit = color === "black"; win = hit ? rBet * 2 : 0; }
+      else if (rBetType === "even")  { hit = result !== 0 && result % 2 === 0; win = hit ? rBet * 2 : 0; }
+      else if (rBetType === "odd")   { hit = result % 2 === 1; win = hit ? rBet * 2 : 0; }
+      else if (rBetType === "number"){ hit = result === rNumber; win = hit ? rBet * 36 : 0; }
+
+      const colorKo = color === "red" ? "빨강" : color === "black" ? "검정" : "초록";
+
+      rCredits += win;
+      rLastWin = win;
+      updateRoulette();
+
+      if (hit) {
+        setRouletteResult(`🎉 ${result} (${colorKo}) 적중!  +${win} 코인!`, "win");
+        if (win >= rBet * 10) sfx.fanfare();   // 단일 숫자 대박은 팡파르
+        else sfx.coin();
+      } else {
+        setRouletteResult(`😢 ${result} (${colorKo}) — 아쉽네요!`, "lose");
+        sfx.reelStop();
+      }
+
+      // 상태 복구
+      rSpinning = false;
+      rSpinBtnEl.disabled = false;
+      rBetUpEl.disabled = false;
+      rBetDownEl.disabled = false;
+      betTypeEls.forEach(b => b.disabled = false);
+      numberSelectEl.disabled = false;
+    }
+
+    // 룰렛 베팅 금액 조절
+    function changeRouletteBet(delta) {
+      if (rSpinning) return;
+      rBet = Math.min(100, Math.max(10, rBet + delta));
+      updateRoulette();
+    }
+
+    // 룰렛 코인 충전
+    function resetRoulette() {
+      rCredits = 100;
+      rBet = 10;
+      rLastWin = 0;
+      rSpinning = false;
+      rSpinBtnEl.disabled = false;
+      rBetUpEl.disabled = false;
+      rBetDownEl.disabled = false;
+      betTypeEls.forEach(b => b.disabled = false);
+      numberSelectEl.disabled = false;
+      wheelEl.textContent = "0";
+      wheelEl.className = "wheel green";
+      updateRoulette();
+      setRouletteResult("베팅을 고르고 스핀하세요!", "");
+    }
+
+    // 모드 전환에 따른 화면 구성
+    function applyMode() {
+      rpsPanelEl.style.display = mode === "slot" || mode === "roulette" ? "none" : "block";
+      slotPanelEl.style.display = mode === "slot" ? "block" : "none";
+      roulettePanelEl.style.display = mode === "roulette" ? "block" : "none";
+
+      if (mode === "rps") {
+        titleEl.textContent = "✊ 가위바위보 ✌️";
+        subtitleEl.textContent = "컴퓨터와 대결해 보세요!";
+        midLabelEl.textContent = "무승부";
+        resetBtnEl.textContent = "새 게임 시작";
+        startNewGame();
+      } else if (mode === "mukjjippa") {
+        titleEl.textContent = "👊 묵찌빠 👊";
+        subtitleEl.textContent = "같은 손이 나오면 공격권 가진 쪽이 승리!";
+        midLabelEl.textContent = "공격권";
+        resetBtnEl.textContent = "새 게임 시작";
+        startNewGame();
+      } else if (mode === "slot") {
+        titleEl.textContent = "🎰 슬롯머신 🎰";
+        subtitleEl.textContent = "같은 그림 3개를 맞춰 잭팟을 노려보세요!";
+        resetBtnEl.textContent = "코인 충전 (100)";
+        resetSlot();
+      } else {
+        titleEl.textContent = "🔴 룰렛 🟢";
+        subtitleEl.textContent = "색·홀짝·숫자에 베팅하고 공을 굴려보세요!";
+        resetBtnEl.textContent = "코인 충전 (100)";
+        resetRoulette();
+      }
+    }
+
+    /* ===== 이벤트 연결 ===== */
+    // 가위/바위/보 버튼
+    choiceBtns.forEach(btn => {
+      btn.addEventListener("click", () => play(btn.dataset.choice));
+    });
+
+    // 모드 탭 전환
+    tabEls.forEach(tab => {
+      tab.addEventListener("click", () => {
+        ensureAudio();
+        sfx.click();
+        mode = tab.dataset.mode;
+        tabEls.forEach(t => t.classList.toggle("active", t === tab));
+        applyMode();
+      });
+    });
+
+    // 승부 판수(목표 승수) 선택 → 즉시 새 게임 시작
+    targetSelectEl.addEventListener("change", () => {
+      target = parseInt(targetSelectEl.value, 10);
+      startNewGame();
+    });
+
+    // 소리 ON/OFF 토글
+    const soundToggleEl = document.getElementById("soundToggle");
+    soundToggleEl.addEventListener("click", () => {
+      ensureAudio();
+      soundOn = !soundOn;
+      soundToggleEl.textContent = soundOn ? "🔊" : "🔇";
+      soundToggleEl.classList.toggle("off", !soundOn);
+      if (soundOn) sfx.click();                 // 켤 때 짧게 미리듣기
+      else window.speechSynthesis.cancel();     // 끌 때 진행 중인 음성 중단
+    });
+
+    // 슬롯 버튼
+    spinBtnEl.addEventListener("click", spin);
+    betUpEl.addEventListener("click", () => changeBet(10));
+    betDownEl.addEventListener("click", () => changeBet(-10));
+
+    // 룰렛 버튼
+    rSpinBtnEl.addEventListener("click", spinRoulette);
+    rBetUpEl.addEventListener("click", () => changeRouletteBet(10));
+    rBetDownEl.addEventListener("click", () => changeRouletteBet(-10));
+    betTypeEls.forEach(b => {
+      b.addEventListener("click", () => { ensureAudio(); sfx.click(); selectBetType(b.dataset.bettype); });
+    });
+    // 숫자를 고르면 자동으로 '숫자 베팅'으로 전환
+    numberSelectEl.addEventListener("change", () => {
+      rNumber = parseInt(numberSelectEl.value, 10);
+      rBetType = "number";
+      betTypeEls.forEach(b => b.classList.remove("active")); // 색/홀짝 선택 해제
+      setRouletteResult(`숫자 ${rNumber}에 베팅 (×36)`, "");
+    });
+
+    // 하단 버튼: 모드에 따라 새 게임 / 코인 충전
+    resetBtnEl.addEventListener("click", () => {
+      if (mode === "slot") resetSlot();
+      else if (mode === "roulette") resetRoulette();
+      else startNewGame();
+    });
+
+    // 초기 설정 적용
+    target = parseInt(targetSelectEl.value, 10);
+    applyMode();
+  </script>
+</body>
+</html>
